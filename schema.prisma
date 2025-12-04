@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("paciente") // paciente | profissional | admin
+  cpf       String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  paciente     Paciente?
+  profissional Profissional?
+  notifications Notification[]
+}
+
+model Paciente {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    Int      @unique
+  birthDate DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  consultas     Consulta[]
+  prontuarios   MedicalRecord[]
+  patientHistory PatientHistory[]
+}
+
+model Profissional {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id])
+  unitId          Int? 
+  hospitalUnit    HospitalUnit?   @relation(fields: [unitId], references: [id])
+  userId    Int      @unique
+  crm       String?
+  specialty String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  consultas     Consulta[]
+  prontuarios   MedicalRecord[]
+  availabilities Availability[]
+}
+
+model HospitalUnit {
+  id    Int    @id @default(autoincrement())
+  name  String
+  city  String?
+  address String?
+  consultas Consulta[]
+  profissionais   Profissional[]
+  rooms  Room[]
+  beds   Bed[]
+}
+
+model Consulta {
+  id             Int      @id @default(autoincrement())
+  patient        Paciente @relation(fields: [patientId], references: [id])
+  patientId      Int
+  professional   Profissional @relation(fields: [professionalId], references: [id])
+  professionalId Int
+  scheduledAt    DateTime
+  status         String   @default("agendada") // agendada | cancelada | concluida 
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  unitId          Int? 
+  hospitalUnit    HospitalUnit?   @relation(fields: [unitId], references: [id])
+
+  videoSession VideoSession?
+}
+
+model MedicalRecord {
+  id            Int      @id @default(autoincrement())
+  patient       Paciente @relation(fields: [patientId], references: [id])
+  patientId     Int
+  professional  Profissional? @relation(fields: [professionalId], references: [id])
+  professionalId Int?
+  consultaId    Int?     
+  content       Json
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  prescriptions Prescription[]
+}
+
+model Prescription {
+  id             Int      @id @default(autoincrement())
+  medicalRecord  MedicalRecord @relation(fields: [medicalRecordId], references: [id])
+  medicalRecordId Int
+  issuedById     Int      // profissional.userId
+  issuedByName   String
+  content        Json
+  digitalSignature String? // se aplicar
+  issuedAt       DateTime @default(now())
+  expiresAt      DateTime?
+}
+
+model Notification {
+  id        Int    @id @default(autoincrement())
+  user      User   @relation(fields: [userId], references: [id])
+  userId    Int
+  title     String
+  body      String
+  read      Boolean @default(false)
+  meta      Json?
+  createdAt DateTime @default(now())
+}
+
+model Availability {
+  id             Int      @id @default(autoincrement())
+  professional   Profissional @relation(fields: [professionalId], references: [id])
+  professionalId Int
+  startAt        DateTime
+  endAt          DateTime
+  createdAt      DateTime @default(now())
+}
+
+model VideoSession {
+  id            Int    @id @default(autoincrement())
+  roomId        String @unique
+  consulta      Consulta? @relation(fields: [consultaId], references: [id])
+  consultaId    Int?      @unique
+  token         String?
+  startedAt     DateTime?
+  endedAt       DateTime?
+  metadata      Json?
+  createdAt     DateTime @default(now())
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  userEmail   String?
+  action      String
+  resource    String?
+  resourceId  String?
+  meta        Json?
+  createdAt   DateTime @default(now())
+}
+
+model Room {
+  id    Int   @id @default(autoincrement())
+  hospitalUnit    HospitalUnit    @relation(fields: [unitId], references: [id])
+  unitId          Int
+  name            String          
+  type            String?
+  capacity        Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  beds            Bed[]
+}
+
+model PatientHistory {
+  id    Int    @id @default(autoincrement())
+  bed   Bed    @relation(fields: [bedId], references: [id])
+  bedId Int
+  patient Paciente @relation(fields: [patientId], references: [id])
+  patientId Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
+model Bed {
+  id    Int   @id @default(autoincrement())
+  name  String
+  room  Room  @relation(fields: [roomId], references: [id])
+  roomId    Int
+  hospitalUnit  HospitalUnit  @relation(fields: [unitId], references: [id])
+  unitId        Int
+  status        String    @default("disponivel") // disponivel | ocupado | manutenção | limpeza
+  type          String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  patientHistory    PatientHistory[]
+}
+
